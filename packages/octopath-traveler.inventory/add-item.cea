@@ -1,0 +1,134 @@
+[ENABLE]
+{$lua}
+local Inventory=(function()
+-- Octopath Traveler, supplied CT build. No game allocator is called.
+local M = {}
+local function check(ok, text) if not ok then error(text, 0) end end
+local function u(api, a)
+ local v=api.readInteger(a);check(v~=nil,string.format('Cannot read %X',a));return v & 0xffffffff
+end
+local function s(api,a) local v=u(api,a);if v>=0x80000000 then return v-0x100000000 end return v end
+local function q(api,a) local v=api.readQword(a);check(v~=nil,string.format('Cannot read pointer %X',a));return v end
+
+function M.inspect(api, main)
+ check(type(main)=='number' and main>=0x10000,'Game inventory is not initialized')
+ local m=main+0x3a8
+ local v={map=m,data=q(api,m),slots=u(api,m+8),capacity=u(api,m+12),bits=q(api,m+0x20),bitnum=u(api,m+0x28),bitmax=u(api,m+0x2c),first=s(api,m+0x30),free=u(api,m+0x34),hash=q(api,m+0x40),hashsize=u(api,m+0x48),rows={},live={},heads={}}
+ if v.bits==0 then v.bits=m+0x10 end
+ if v.hash==0 then v.hash=m+0x38 end
+ check(v.data>=0x10000,'Invalid inventory data pointer')
+ check(v.slots<=v.capacity and v.capacity<=10000,'Inventory capacity does not match this build')
+ check(v.bitnum==v.slots and v.bitmax>=v.slots and v.bitmax<=65536 and v.bitmax%32==0,'Allocation bit layout does not match this build')
+ check(v.free<=v.slots,'Invalid free-slot count')
+ check(v.hashsize>0 and v.hashsize<=65536 and (v.hashsize & (v.hashsize-1))==0,'Invalid hash size')
+ local function used(i) return ((u(api,v.bits+(i//32)*4) >> (i%32)) & 1)==1 end
+ local livecount=0
+ for i=0,v.slots-1 do
+  local a=v.data+i*16
+  v.rows[i]={id=u(api,a),quantity=u(api,a+4),next=s(api,a+8),bucket=u(api,a+12),used=used(i)}
+  if v.rows[i].used then livecount=livecount+1 end
+ end
+ check(livecount==v.slots-v.free,'Live slots and allocation flags disagree')
+ local seen,ids={},{}
+ for b=0,v.hashsize-1 do
+  local n=s(api,v.hash+b*4);v.heads[b]=n
+  while n~=-1 do
+   check(n>=0 and n<v.slots and not seen[n],'Invalid or cyclic inventory hash chain')
+   local r=v.rows[n]
+   check(r.used and r.bucket==b and (r.id & (v.hashsize-1))==b,'Item hash does not match the inventory index')
+   check(not ids[r.id],'Duplicate item IDs in the inventory')
+   seen[n]=true;ids[r.id]=true;v.live[r.id]=n;n=r.next
+  end
+ end
+ for i=0,v.slots-1 do check(v.rows[i].used==(seen[i]==true),'An inventory entry is missing from the hash index') end
+ local n,prev,freecount=v.first,-1,0
+ while n~=-1 do
+  check(n>=0 and n<v.slots and not v.rows[n].used,'Invalid free-slot chain')
+  check(s(api,v.data+n*16)==prev,'Invalid free-slot previous link')
+  prev=n;n=s(api,v.data+n*16+4);freecount=freecount+1
+  check(freecount<=v.free,'Cyclic free-slot chain')
+ end
+ check(freecount==v.free,'Free-slot chain count does not match')
+ v.available=v.free+math.max(0,math.min(v.capacity,v.bitmax)-v.slots)
+ return v
+end
+
+function M.plan(api, main, id, amount, valid)
+ check(type(id)=='number' and id==math.floor(id) and id>0 and id<0x7fffffff,'Choose a valid item ID')
+ check(valid==nil or valid[id]==true,'This ID is not in the original normal-item/equipment list')
+ check(type(amount)=='number' and amount==math.floor(amount) and amount>=1 and amount<=99,'Quantity must be an integer from 1 to 99')
+ local v=M.inspect(api,main)
+ local writes={}
+ local function put(a,value) writes[#writes+1]={address=a,before=u(api,a),after=value & 0xffffffff} end
+ if v.live[id]~=nil then
+  local i=v.live[id];local old=v.rows[i].quantity
+  check(old<=99 and old+amount<=99,'The resulting quantity would exceed 99; no change was made')
+  put(v.data+i*16+4,old+amount)
+  return {writes=writes,id=id,quantity=old+amount,added=amount,mode='stack',index=i,main=main}
+ end
+ check(v.available>0,'No reserved index space remains. This build does not expand the game allocator')
+ local index=v.free>0 and v.first or v.slots
+ local a=v.data+index*16
+ local bucket=id & (v.hashsize-1)
+ if v.free>0 then
+  local nextfree=s(api,a+4)
+  if nextfree~=-1 then put(v.data+nextfree*16,0xffffffff) end
+  put(v.map+0x30,nextfree);put(v.map+0x34,v.free-1)
+ end
+ put(a,id);put(a+4,amount);put(a+8,v.heads[bucket]);put(a+12,bucket)
+ local word=v.bits+(index//32)*4
+ put(word,u(api,word) | (1 << (index%32)))
+ if v.free==0 then put(v.map+8,v.slots+1);put(v.map+0x28,v.bitnum+1) end
+ put(v.hash+bucket*4,index)
+ return {writes=writes,id=id,quantity=amount,added=amount,mode='insert',index=index,main=main}
+end
+
+function M.apply(api, plan)
+ for _,w in ipairs(plan.writes) do check(u(api,w.address)==w.before,'Inventory changed during preparation; retry after closing its menu') end
+ local attempted={}
+ local ok,err=pcall(function()
+  for _,w in ipairs(plan.writes) do
+   attempted[#attempted+1]=w
+   check(api.writeInteger(w.address,w.after)==true,'Inventory write failed')
+   check(u(api,w.address)==w.after,'Inventory write verification failed')
+  end
+  local after=M.inspect(api,plan.main)
+  check(after.live[plan.id]==plan.index and after.rows[plan.index].quantity==plan.quantity,'Post-write inventory validation failed')
+ end)
+ if not ok then
+  local restored=true
+  for i=#attempted,1,-1 do
+   local w=attempted[i]
+   local rok,rval=pcall(api.writeInteger,w.address,w.before)
+   local vok,vval=pcall(u,api,w.address)
+   if not rok or rval~=true or not vok or vval~=w.before then restored=false end
+  end
+  error(tostring(err)..(restored and '\nOriginal bytes restored.' or '\nRollback incomplete: stop and reload your save.'),0)
+ end
+ return plan
+end
+return M
+
+end)()
+local valid={[1]=true,[2]=true,[3]=true,[4]=true,[5]=true,[6]=true,[7]=true,[8]=true,[9]=true,[10]=true,[11]=true,[12]=true,[13]=true,[14]=true,[20]=true,[21]=true,[22]=true,[23]=true,[24]=true,[25]=true,[26]=true,[30]=true,[31]=true,[32]=true,[33]=true,[40]=true,[41]=true,[42]=true,[43]=true,[44]=true,[45]=true,[46]=true,[47]=true,[48]=true,[49]=true,[50]=true,[51]=true,[52]=true,[53]=true,[54]=true,[55]=true,[56]=true,[57]=true,[60]=true,[61]=true,[62]=true,[63]=true,[64]=true,[65]=true,[66]=true,[67]=true,[68]=true,[69]=true,[70]=true,[71]=true,[72]=true,[73]=true,[74]=true,[75]=true,[76]=true,[77]=true,[78]=true,[79]=true,[80]=true,[81]=true,[82]=true,[83]=true,[84]=true,[85]=true,[86]=true,[87]=true,[88]=true,[89]=true,[90]=true,[91]=true,[92]=true,[93]=true,[94]=true,[95]=true,[96]=true,[97]=true,[98]=true,[99]=true,[100]=true,[101]=true,[102]=true,[103]=true,[104]=true,[105]=true,[106]=true,[107]=true,[108]=true,[109]=true,[110]=true,[111]=true,[112]=true,[113]=true,[114]=true,[115]=true,[116]=true,[117]=true,[119]=true,[121]=true,[122]=true,[123]=true,[124]=true,[125]=true,[126]=true,[127]=true,[128]=true,[130]=true,[131]=true,[132]=true,[133]=true,[134]=true,[135]=true,[136]=true,[138]=true,[139]=true,[140]=true,[141]=true,[142]=true,[143]=true,[409]=true,[1001]=true,[1002]=true,[1003]=true,[1004]=true,[1005]=true,[1006]=true,[1007]=true,[1008]=true,[1009]=true,[1010]=true,[1011]=true,[1012]=true,[1013]=true,[1014]=true,[1015]=true,[1016]=true,[1017]=true,[1018]=true,[1019]=true,[1020]=true,[1021]=true,[1022]=true,[1023]=true,[1024]=true,[1025]=true,[1026]=true,[1027]=true,[1028]=true,[1029]=true,[1030]=true,[1031]=true,[1032]=true,[1033]=true,[1034]=true,[1101]=true,[1102]=true,[1103]=true,[1104]=true,[1105]=true,[1106]=true,[1107]=true,[1108]=true,[1109]=true,[1110]=true,[1111]=true,[1112]=true,[1113]=true,[1114]=true,[1115]=true,[1116]=true,[1117]=true,[1118]=true,[1119]=true,[1120]=true,[1121]=true,[1122]=true,[1123]=true,[1124]=true,[1125]=true,[1126]=true,[1127]=true,[1128]=true,[1129]=true,[1130]=true,[1201]=true,[1202]=true,[1203]=true,[1204]=true,[1205]=true,[1206]=true,[1207]=true,[1208]=true,[1209]=true,[1210]=true,[1211]=true,[1212]=true,[1213]=true,[1214]=true,[1215]=true,[1216]=true,[1217]=true,[1218]=true,[1219]=true,[1220]=true,[1221]=true,[1222]=true,[1223]=true,[1224]=true,[1225]=true,[1226]=true,[1227]=true,[1228]=true,[1229]=true,[1230]=true,[1301]=true,[1302]=true,[1303]=true,[1304]=true,[1305]=true,[1306]=true,[1307]=true,[1308]=true,[1309]=true,[1310]=true,[1311]=true,[1312]=true,[1313]=true,[1314]=true,[1315]=true,[1316]=true,[1317]=true,[1318]=true,[1319]=true,[1320]=true,[1321]=true,[1322]=true,[1323]=true,[1324]=true,[1325]=true,[1326]=true,[1327]=true,[1328]=true,[1329]=true,[1330]=true,[1331]=true,[1332]=true,[1333]=true,[1334]=true,[1401]=true,[1402]=true,[1403]=true,[1404]=true,[1405]=true,[1406]=true,[1407]=true,[1408]=true,[1409]=true,[1410]=true,[1411]=true,[1412]=true,[1413]=true,[1414]=true,[1415]=true,[1416]=true,[1417]=true,[1418]=true,[1419]=true,[1420]=true,[1421]=true,[1422]=true,[1423]=true,[1424]=true,[1425]=true,[1426]=true,[1427]=true,[1428]=true,[1429]=true,[1430]=true,[1431]=true,[1501]=true,[1502]=true,[1503]=true,[1504]=true,[1505]=true,[1506]=true,[1507]=true,[1508]=true,[1509]=true,[1510]=true,[1511]=true,[1512]=true,[1513]=true,[1514]=true,[1515]=true,[1516]=true,[1517]=true,[1518]=true,[1519]=true,[1520]=true,[1521]=true,[1522]=true,[1523]=true,[1524]=true,[1525]=true,[1526]=true,[1527]=true,[1528]=true,[1529]=true,[1530]=true,[1531]=true,[1532]=true,[1533]=true,[1601]=true,[1602]=true,[1603]=true,[1604]=true,[1605]=true,[1606]=true,[1607]=true,[1608]=true,[1609]=true,[1610]=true,[1611]=true,[1612]=true,[1613]=true,[1614]=true,[1615]=true,[1616]=true,[1617]=true,[1618]=true,[1701]=true,[1702]=true,[1703]=true,[1704]=true,[1705]=true,[1706]=true,[1707]=true,[1708]=true,[1709]=true,[1710]=true,[1711]=true,[1712]=true,[1713]=true,[1714]=true,[1715]=true,[1716]=true,[1717]=true,[1718]=true,[1719]=true,[1720]=true,[1721]=true,[1722]=true,[1723]=true,[1724]=true,[1725]=true,[1726]=true,[1727]=true,[1728]=true,[1729]=true,[1730]=true,[1731]=true,[1732]=true,[1733]=true,[1734]=true,[1735]=true,[1736]=true,[1737]=true,[1738]=true,[1739]=true,[1740]=true,[1741]=true,[1742]=true,[1801]=true,[1802]=true,[1803]=true,[1804]=true,[1805]=true,[1806]=true,[1807]=true,[1808]=true,[1809]=true,[1810]=true,[1811]=true,[1812]=true,[1813]=true,[1814]=true,[1815]=true,[1816]=true,[1817]=true,[1818]=true,[1819]=true,[1820]=true,[1821]=true,[1822]=true,[1823]=true,[1824]=true,[1825]=true,[1826]=true,[1827]=true,[1828]=true,[1829]=true,[1830]=true,[1831]=true,[1832]=true,[1833]=true,[1834]=true,[1835]=true,[1836]=true,[1837]=true,[1838]=true,[1839]=true,[1840]=true,[1841]=true,[1842]=true,[1843]=true,[1844]=true,[1845]=true,[1846]=true,[1847]=true,[1848]=true,[1849]=true,[1850]=true,[1901]=true,[1903]=true,[1904]=true,[1905]=true,[1906]=true,[1907]=true,[1908]=true,[1909]=true,[1910]=true,[1911]=true,[1912]=true,[1913]=true,[1914]=true,[1915]=true,[1916]=true,[1917]=true,[1918]=true,[1919]=true,[1920]=true,[1921]=true,[1922]=true,[1923]=true,[1924]=true,[1925]=true,[1926]=true,[1927]=true,[1928]=true,[1929]=true,[1930]=true,[1931]=true,[1932]=true,[1933]=true,[1934]=true,[1935]=true,[1936]=true,[1937]=true,[1938]=true,[1939]=true,[1940]=true,[1941]=true,[1942]=true,[1943]=true,[1944]=true,[1945]=true,[1946]=true,[1947]=true,[1948]=true,[1949]=true,[1950]=true,[1951]=true,[1952]=true,[1953]=true,[1954]=true,[1955]=true,[1956]=true,[1957]=true,[1958]=true,[1959]=true,[1960]=true,[1961]=true,[1962]=true,[1963]=true,[1964]=true,[1965]=true,[1966]=true,[1967]=true,[1968]=true,[2500]=true,[2501]=true,[2502]=true,[2503]=true,[2504]=true,[2505]=true,[2506]=true,[2507]=true,[2516]=true,[2517]=true,[2518]=true,[2519]=true,[2520]=true,[2521]=true,[2522]=true,[2523]=true}
+
+if syntaxcheck then return end
+if type(pause)~='function' or type(unpause)~='function' then error('CE pause/unpause API is unavailable') end
+local sym=getAddressSafe('"Octopath_Traveler-Win64-Shipping.exe"+0289CC48')
+if not sym then error('Attach CE to Octopath_Traveler-Win64-Shipping.exe first') end
+local api={readInteger=readInteger,readQword=readQword,writeInteger=writeInteger}
+local id=readInteger(getAddress('OT_AddItem_ID'))
+local amount=readInteger(getAddress('OT_AddItem_Qty'))
+pause()
+local ok,result=pcall(function()
+ local main=readQword(sym)
+ local plan=Inventory.plan(api,main,id,amount,valid)
+ return Inventory.apply(api,plan)
+end)
+local resumed,resumeError=pcall(unpause)
+if not resumed then error('Resume the game in CE. '..tostring(resumeError)) end
+if not ok then error(result) end
+showMessage(string.format('Added %d x item %d. Current quantity: %d.\nClose and reopen the inventory to refresh.',result.added,result.id,result.quantity))
+
+{$asm}
+[DISABLE]

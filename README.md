@@ -20,7 +20,7 @@ Attach directly to the Steam PC build of *Octopath Traveler* without hunting dow
 - [Installation and Usage](#installation-and-usage)
 - [Documentation](#documentation)
 - [Frequently Asked Questions](#frequently-asked-questions)
-- [Package Manifest](#package-manifest)
+- [Package Source Code](#package-source-code)
 
 ---
 
@@ -90,6 +90,10 @@ This trainer is built strictly for offline single-player PC play. Make a quick m
 
 ---
 
-## Package Manifest
+## Package Source Code
 
-Structured feature metadata: [`packages/octopath-traveler.studio/manifest.json`](packages/octopath-traveler.studio/manifest.json)
+Open-source Lua scripts, Cheat Engine Auto-Assembler (`.cea`) modules, and item catalogs included in this repository:
+
+- **Studio Manifest:** [`packages/octopath-traveler.studio/manifest.json`](packages/octopath-traveler.studio/manifest.json)
+- **Field Commands & Auxiliary Engine:** [`packages/octopath-traveler.field-commands/auxiliary-core.lua`](packages/octopath-traveler.field-commands/auxiliary-core.lua), [`Field-Commands-v3.cea`](packages/octopath-traveler.field-commands/Field-Commands-v3.cea)
+- **Inventory & Bulk Item Spawner (`509` Items / `192` Weapons / `177` Equipment):** [`packages/octopath-traveler.inventory/inventory.lua`](packages/octopath-traveler.inventory/inventory.lua), [`bulk.lua`](packages/octopath-traveler.inventory/bulk.lua), [`add-item.cea`](packages/octopath-traveler.inventory/add-item.cea), [`all-weapons.cea`](packages/octopath-traveler.inventory/all-weapons.cea), [`all-equipment.cea`](packages/octopath-traveler.inventory/all-equipment.cea), [`all-materials.cea`](packages/octopath-traveler.inventory/all-materials.cea), [`valid-items.json`](packages/octopath-traveler.inventory/valid-items.json)

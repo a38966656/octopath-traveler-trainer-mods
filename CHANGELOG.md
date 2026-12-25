@@ -2,6 +2,11 @@
 
 All notable updates to the **Octopath Traveler Trainer, Cheats & Mods (PC / Steam)** repository and package documentation.
 
+## [1.2.0] - 2026-12-25
+
+### Added
+- Published core Octopath Traveler Lua & Cheat Engine Auto-Assembler (`.cea`) source modules under `packages/octopath-traveler.field-commands/` and `packages/octopath-traveler.inventory/` (`inventory.lua`, `bulk.lua`, `auxiliary-core.lua`, `Field-Commands-v3.cea`, `add-item.cea`, `all-weapons.cea`, `all-equipment.cea`, `all-materials.cea`, `valid-items.json`, `bulk-categories.json`).
+
 ## [1.1.0] - 2026-12-25
 
 ### Added

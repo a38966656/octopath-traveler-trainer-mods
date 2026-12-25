@@ -1,0 +1,188 @@
+﻿[ENABLE]
+{$lua}
+if syntaxcheck then return end
+local m=getAddressSafe('Octopath_Traveler-Win64-Shipping.exe')
+if not m then error('Attach to Octopath_Traveler-Win64-Shipping.exe first.') end
+local p=readQword(m+0x289CC48)
+if not p or p<0x10000 then error('Load a game save before enabling this script.') end
+local a=readQword(p+0x370)
+local b=a and a>=0x10000 and readQword(a+0x1C8)
+if not b or b<0x10000 then error('Field-command data is not available.') end
+for _,v in ipairs({{0x4,1},{0xCC,2},{0x194,3},{0x25C,4},{0x3EC,6},{0x57C,8}}) do
+  if readInteger(b+v[1]-4)~=v[2] then error('Unsupported field-command layout; no patch applied.') end
+end
+local original={0xE8,0x60,0xEA,0x64,0x01}
+local bytes=readBytes(m+0x3688DB,5,true)
+for i=1,5 do
+ if not bytes or bytes[i]~=original[i] then error('Disable the previous field-command script first. Injection site is occupied.') end
+end
+{$asm}
+aobscanmodule(FieldV3Scan,Octopath_Traveler-Win64-Shipping.exe,8B 46 34 49 8B CA 0F AF 46 30 4C 63 C0 E8 60 EA 64 01 EB 16 48 8B 06 4C 8B C2)
+define(FieldV3Site,FieldV3Scan+0D)
+assert(FieldV3Site,E8 60 EA 64 01)
+alloc(FieldV3Mem,$1000,FieldV3Site)
+label(FieldV3Return)
+label(FieldV3Original)
+label(FieldV3Call)
+label(FieldV3Done)
+label(FieldV3Options)
+label(FieldV3Hits)
+label(FieldV3Guide)
+label(FieldV3Challenge)
+label(FieldV3Scrutinize)
+label(FieldV3Allure)
+label(FieldV3Steal)
+label(FieldV3Inquire)
+FieldV3Mem:
+  push rbx
+  sub rsp,28
+  mov rbx,rcx
+  mov dword ptr [rsp+20],0
+  cmp r14d,1
+  jne FieldV3Call
+  cmp r8,4
+  jne FieldV3Call
+  lea rax,[r15+4]
+  cmp rbx,rax
+  jne FieldV3Call
+  // Windows x64 TEB StackBase / StackLimit: exclude persistent heap copies.
+  mov rax,gs:[00000008]
+  sub rax,4
+  cmp rbx,rax
+  ja FieldV3Call
+  mov rax,gs:[00000010]
+  cmp rbx,rax
+  jb FieldV3Call
+  mov rax,[Octopath_Traveler-Win64-Shipping.exe+0289CC48]
+  test rax,rax
+  jz FieldV3Call
+  mov rax,[rax+370]
+  test rax,rax
+  jz FieldV3Call
+  mov rax,[rax+1C8]
+  test rax,rax
+  jz FieldV3Call
+  add rax,4
+  cmp rdx,rax
+  je FieldV3Guide
+  add rax,C8
+  cmp rdx,rax
+  je FieldV3Challenge
+  add rax,C8
+  cmp rdx,rax
+  je FieldV3Scrutinize
+  add rax,C8
+  cmp rdx,rax
+  je FieldV3Allure
+  add rax,190
+  cmp rdx,rax
+  je FieldV3Steal
+  add rax,190
+  cmp rdx,rax
+  je FieldV3Inquire
+  jmp FieldV3Call
+FieldV3Guide:
+  cmp dword ptr [FieldV3Options+0],0
+  je FieldV3Call
+  cmp dword ptr [rdx-4],1
+  jne FieldV3Call
+  cmp dword ptr [rdx],#99
+  ja FieldV3Call
+  mov dword ptr [rsp+20],#99
+  lock inc dword ptr [FieldV3Hits+0]
+  jmp FieldV3Call
+FieldV3Challenge:
+  cmp dword ptr [FieldV3Options+4],0
+  je FieldV3Call
+  cmp dword ptr [rdx-4],2
+  jne FieldV3Call
+  cmp dword ptr [rdx],#99
+  ja FieldV3Call
+  mov dword ptr [rsp+20],#99
+  lock inc dword ptr [FieldV3Hits+4]
+  jmp FieldV3Call
+FieldV3Scrutinize:
+  cmp dword ptr [FieldV3Options+8],0
+  je FieldV3Call
+  cmp dword ptr [rdx-4],3
+  jne FieldV3Call
+  cmp dword ptr [rdx],#99
+  ja FieldV3Call
+  mov dword ptr [rsp+20],#99
+  lock inc dword ptr [FieldV3Hits+8]
+  jmp FieldV3Call
+FieldV3Allure:
+  cmp dword ptr [FieldV3Options+C],0
+  je FieldV3Call
+  cmp dword ptr [rdx-4],4
+  jne FieldV3Call
+  cmp dword ptr [rdx],#99
+  ja FieldV3Call
+  mov dword ptr [rsp+20],#99
+  lock inc dword ptr [FieldV3Hits+C]
+  jmp FieldV3Call
+FieldV3Steal:
+  cmp dword ptr [FieldV3Options+10],0
+  je FieldV3Call
+  cmp dword ptr [rdx-4],6
+  jne FieldV3Call
+  cmp dword ptr [rdx],#99
+  ja FieldV3Call
+  mov dword ptr [rsp+20],#200
+  lock inc dword ptr [FieldV3Hits+10]
+  jmp FieldV3Call
+FieldV3Inquire:
+  cmp dword ptr [FieldV3Options+14],0
+  je FieldV3Call
+  cmp dword ptr [rdx-4],8
+  jne FieldV3Call
+  cmp dword ptr [rdx],#99
+  ja FieldV3Call
+  mov dword ptr [rsp+20],#200
+  lock inc dword ptr [FieldV3Hits+14]
+  jmp FieldV3Call
+FieldV3Call:
+  call Octopath_Traveler-Win64-Shipping.exe+19B7340
+  pushfq
+  cmp dword ptr [rsp+28],0
+  je FieldV3Done
+  mov ecx,[rsp+28]
+  mov [rbx],ecx
+FieldV3Done:
+  popfq
+  lea rsp,[rsp+28]
+  pop rbx
+  jmp FieldV3Return
+align 10
+FieldV3Original:
+  readmem(FieldV3Site,5)
+align 4
+FieldV3Options:
+  dd 1
+  dd 1
+  dd 1
+  dd 1
+  dd 1
+  dd 1
+FieldV3Hits:
+  dd 0
+  dd 0
+  dd 0
+  dd 0
+  dd 0
+  dd 0
+FieldV3Site:
+  jmp FieldV3Mem
+FieldV3Return:
+registersymbol(FieldV3Site)
+registersymbol(FieldV3Original)
+registersymbol(FieldV3Options)
+registersymbol(FieldV3Hits)
+[DISABLE]
+FieldV3Site:
+  readmem(FieldV3Original,5)
+unregistersymbol(FieldV3Site)
+unregistersymbol(FieldV3Original)
+unregistersymbol(FieldV3Options)
+unregistersymbol(FieldV3Hits)
+dealloc(FieldV3Mem)

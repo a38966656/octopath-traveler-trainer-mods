@@ -1,0 +1,250 @@
+[ENABLE]
+{$lua}
+if syntaxcheck then return end
+local Inventory=(function()
+-- Octopath Traveler, supplied CT build. No game allocator is called.
+local M = {}
+local function check(ok, text) if not ok then error(text, 0) end end
+local function u(api, a)
+ local v=api.readInteger(a);check(v~=nil,string.format('Cannot read %X',a));return v & 0xffffffff
+end
+local function s(api,a) local v=u(api,a);if v>=0x80000000 then return v-0x100000000 end return v end
+local function q(api,a) local v=api.readQword(a);check(v~=nil,string.format('Cannot read pointer %X',a));return v end
+
+function M.inspect(api, main)
+ check(type(main)=='number' and main>=0x10000,'Game inventory is not initialized')
+ local m=main+0x3a8
+ local v={map=m,data=q(api,m),slots=u(api,m+8),capacity=u(api,m+12),bits=q(api,m+0x20),bitnum=u(api,m+0x28),bitmax=u(api,m+0x2c),first=s(api,m+0x30),free=u(api,m+0x34),hash=q(api,m+0x40),hashsize=u(api,m+0x48),rows={},live={},heads={}}
+ if v.bits==0 then v.bits=m+0x10 end
+ if v.hash==0 then v.hash=m+0x38 end
+ check(v.data>=0x10000,'Invalid inventory data pointer')
+ check(v.slots<=v.capacity and v.capacity<=10000,'Inventory capacity does not match this build')
+ check(v.bitnum==v.slots and v.bitmax>=v.slots and v.bitmax<=65536 and v.bitmax%32==0,'Allocation bit layout does not match this build')
+ check(v.free<=v.slots,'Invalid free-slot count')
+ check(v.hashsize>0 and v.hashsize<=65536 and (v.hashsize & (v.hashsize-1))==0,'Invalid hash size')
+ local function used(i) return ((u(api,v.bits+(i//32)*4) >> (i%32)) & 1)==1 end
+ local livecount=0
+ for i=0,v.slots-1 do
+  local a=v.data+i*16
+  v.rows[i]={id=u(api,a),quantity=u(api,a+4),next=s(api,a+8),bucket=u(api,a+12),used=used(i)}
+  if v.rows[i].used then livecount=livecount+1 end
+ end
+ check(livecount==v.slots-v.free,'Live slots and allocation flags disagree')
+ local seen,ids={},{}
+ for b=0,v.hashsize-1 do
+  local n=s(api,v.hash+b*4);v.heads[b]=n
+  while n~=-1 do
+   check(n>=0 and n<v.slots and not seen[n],'Invalid or cyclic inventory hash chain')
+   local r=v.rows[n]
+   check(r.used and r.bucket==b and (r.id & (v.hashsize-1))==b,'Item hash does not match the inventory index')
+   check(not ids[r.id],'Duplicate item IDs in the inventory')
+   seen[n]=true;ids[r.id]=true;v.live[r.id]=n;n=r.next
+  end
+ end
+ for i=0,v.slots-1 do check(v.rows[i].used==(seen[i]==true),'An inventory entry is missing from the hash index') end
+ local n,prev,freecount=v.first,-1,0
+ while n~=-1 do
+  check(n>=0 and n<v.slots and not v.rows[n].used,'Invalid free-slot chain')
+  check(s(api,v.data+n*16)==prev,'Invalid free-slot previous link')
+  prev=n;n=s(api,v.data+n*16+4);freecount=freecount+1
+  check(freecount<=v.free,'Cyclic free-slot chain')
+ end
+ check(freecount==v.free,'Free-slot chain count does not match')
+ v.available=v.free+math.max(0,math.min(v.capacity,v.bitmax)-v.slots)
+ return v
+end
+
+function M.plan(api, main, id, amount, valid)
+ check(type(id)=='number' and id==math.floor(id) and id>0 and id<0x7fffffff,'Choose a valid item ID')
+ check(valid==nil or valid[id]==true,'This ID is not in the original normal-item/equipment list')
+ check(type(amount)=='number' and amount==math.floor(amount) and amount>=1 and amount<=99,'Quantity must be an integer from 1 to 99')
+ local v=M.inspect(api,main)
+ local writes={}
+ local function put(a,value) writes[#writes+1]={address=a,before=u(api,a),after=value & 0xffffffff} end
+ if v.live[id]~=nil then
+  local i=v.live[id];local old=v.rows[i].quantity
+  check(old<=99 and old+amount<=99,'The resulting quantity would exceed 99; no change was made')
+  put(v.data+i*16+4,old+amount)
+  return {writes=writes,id=id,quantity=old+amount,added=amount,mode='stack',index=i,main=main}
+ end
+ check(v.available>0,'No reserved index space remains. This build does not expand the game allocator')
+ local index=v.free>0 and v.first or v.slots
+ local a=v.data+index*16
+ local bucket=id & (v.hashsize-1)
+ if v.free>0 then
+  local nextfree=s(api,a+4)
+  if nextfree~=-1 then put(v.data+nextfree*16,0xffffffff) end
+  put(v.map+0x30,nextfree);put(v.map+0x34,v.free-1)
+ end
+ put(a,id);put(a+4,amount);put(a+8,v.heads[bucket]);put(a+12,bucket)
+ local word=v.bits+(index//32)*4
+ put(word,u(api,word) | (1 << (index%32)))
+ if v.free==0 then put(v.map+8,v.slots+1);put(v.map+0x28,v.bitnum+1) end
+ put(v.hash+bucket*4,index)
+ return {writes=writes,id=id,quantity=amount,added=amount,mode='insert',index=index,main=main}
+end
+
+function M.apply(api, plan)
+ for _,w in ipairs(plan.writes) do check(u(api,w.address)==w.before,'Inventory changed during preparation; retry after closing its menu') end
+ local attempted={}
+ local ok,err=pcall(function()
+  for _,w in ipairs(plan.writes) do
+   attempted[#attempted+1]=w
+   check(api.writeInteger(w.address,w.after)==true,'Inventory write failed')
+   check(u(api,w.address)==w.after,'Inventory write verification failed')
+  end
+  local after=M.inspect(api,plan.main)
+  check(after.live[plan.id]==plan.index and after.rows[plan.index].quantity==plan.quantity,'Post-write inventory validation failed')
+ end)
+ if not ok then
+  local restored=true
+  for i=#attempted,1,-1 do
+   local w=attempted[i]
+   local rok,rval=pcall(api.writeInteger,w.address,w.before)
+   local vok,vval=pcall(u,api,w.address)
+   if not rok or rval~=true or not vok or vval~=w.before then restored=false end
+  end
+  error(tostring(err)..(restored and '\nOriginal bytes restored.' or '\nRollback incomplete: stop and reload your save.'),0)
+ end
+ return plan
+end
+return M
+
+end)()
+local Bulk=(function()
+local B={}
+function B.build(v,ids,target)
+ assert(target==1 or target==99,'Invalid target quantity')
+ local rows,live,seen={},{},{}
+ for i=0,v.slots-1 do
+  local r=v.rows[i];rows[i]={id=r.id,quantity=r.quantity,next=r.next,bucket=r.bucket,used=r.used}
+  if r.used then live[r.id]=i end
+ end
+ local slots,changed,added=v.slots,0,0
+ for _,id in ipairs(ids) do
+  assert(type(id)=='number' and id%1==0 and id>0 and not seen[id],'Invalid/duplicate category ID');seen[id]=true
+  local i=live[id]
+  if i~=nil then
+   assert(rows[i].quantity<=99,'Existing quantity exceeds 99')
+   if rows[i].quantity<target then rows[i].quantity=target;changed=changed+1 end
+  else
+   i=slots;slots=slots+1;live[id]=i
+   rows[i]={id=id,quantity=target,used=true};added=added+1;changed=changed+1
+  end
+ end
+ assert(slots<=8192,'Inventory exceeds supported size')
+ local capacity=math.max(1024,math.ceil(slots/32)*32)
+ local heads,bits={},{}
+ for i=0,v.hashsize-1 do heads[i]=-1 end
+ for i=0,capacity//32-1 do bits[i]=0 end
+ local data={}
+ for i=0,slots-1 do
+  local r=rows[i]
+  if r.used then
+   local bucket=r.id & (v.hashsize-1)
+   r.next=heads[bucket];r.bucket=bucket;heads[bucket]=i
+   bits[i//32]=bits[i//32] | (1 << (i%32))
+  end
+  data[#data+1]=string.pack('<I4I4I4I4',r.id,r.quantity,(r.next or 0)&0xffffffff,(r.bucket or 0)&0xffffffff)
+ end
+ local bb,hh={},{}
+ for i=0,capacity//32-1 do bb[#bb+1]=string.pack('<I4',bits[i]) end
+ for i=0,v.hashsize-1 do hh[#hh+1]=string.pack('<I4',heads[i]&0xffffffff) end
+ return {data=table.concat(data)..string.rep('\0',(capacity-slots)*16),bits=table.concat(bb),hash=table.concat(hh),slots=slots,capacity=capacity,added=added,changed=changed,rows=rows,live=live}
+end
+return B
+
+end)()
+local CATEGORY={2500,2501,2502,2503,2504,2505,2506,2507,2516,2517,2518,2519,2520,2521,2522,2523}
+local TARGET=99
+local CATEGORY_NAME="All concoction ingredients"
+if syntaxcheck then return end
+local base=getAddressSafe('Octopath_Traveler-Win64-Shipping.exe')
+assert(base,'Attach CE to Octopath Traveler first')
+local slot=base+0x289cc48
+local owner=readQword(base+0x28db8d0)
+assert(owner and owner>0x10000,'Game allocator unavailable')
+local vt=readQword(owner)
+local malloc=readQword(vt+16)
+local free=readQword(vt+32)
+assert(malloc==base+0x243be0 and free==base+0x23b290,'Unsupported game allocator/build')
+local api={readInteger=readInteger,readQword=readQword,writeInteger=writeInteger}
+local function get(a,n)
+ local b=readBytes(a,n,true);assert(b and #b==n,'Memory read failed');return b
+end
+local function same(a,b)
+ if #a~=#b then return false end
+ for i=1,#a do if a[i]~=b[i] then return false end end
+ return true
+end
+local function put(a,b)
+ assert(writeBytes(a,b)~=false,'Memory write failed')
+ assert(same(get(a,#b),b),'Memory verification failed')
+end
+local function bytes(s) return {string.byte(s,1,#s)} end
+local blocks={}
+local function alloc(n)
+ local p=executeCodeEx(0,nil,malloc,owner,n,16)
+ assert(p and p>0x10000,'Game allocation failed')
+ blocks[#blocks+1]=p;return p
+end
+local paused,published=false,false
+local oldheader,map,previous,main
+local ok,result=pcall(function()
+ main=readQword(slot);local v=Inventory.inspect(api,main)
+ local initial=Bulk.build(v,CATEGORY,TARGET)
+ if initial.changed==0 then return initial end
+ -- Allocate while the game runs: no allocator call may occur under pause().
+ local d=alloc(initial.capacity*16)
+ local b=alloc(initial.capacity//8)
+ local hashsize=v.hashsize
+ local h=alloc(hashsize*4)
+ pause();paused=true
+ assert(readQword(slot)==main,'Game state changed; retry')
+ v=Inventory.inspect(api,main)
+ local p=Bulk.build(v,CATEGORY,TARGET)
+ assert(p.capacity==initial.capacity and v.hashsize==hashsize,'Inventory changed during allocation; retry')
+ put(d,bytes(p.data));put(b,bytes(p.bits));put(h,bytes(p.hash))
+ map=v.map;oldheader=get(map,0x4c);previous=v
+ local packed={}
+ for i=1,#oldheader do packed[i]=oldheader[i] end
+ local function header(offset,fmt,value)
+  local s=bytes(string.pack(fmt,value));for j=1,#s do packed[offset+j]=s[j] end
+ end
+ header(0,'<I8',d);header(8,'<I4',p.slots);header(12,'<I4',p.capacity)
+ header(0x20,'<I8',b);header(0x28,'<I4',p.slots);header(0x2c,'<I4',p.capacity)
+ header(0x40,'<I8',h)
+ -- All new buffers are complete before publishing any new pointer.
+ published=true;put(map,packed)
+ local after=Inventory.inspect(api,main)
+ assert(after.slots==p.slots and after.free==v.free,'Post-write size mismatch')
+ for _,id in ipairs(CATEGORY) do
+  local i=after.live[id];assert(i~=nil and after.rows[i].quantity>=TARGET,'Post-write item mismatch')
+ end
+ for id,i in pairs(v.live) do
+  assert(after.live[id]==i and after.rows[i].quantity>=v.rows[i].quantity,'Existing inventory changed')
+ end
+ return p
+end)
+local restored=true
+if not ok and published then
+ restored=pcall(function() put(map,oldheader);Inventory.inspect(api,main) end)
+end
+if paused then
+ local resumed=pcall(unpause)
+ if not resumed then error('Resume the game manually in CE before continuing') end
+end
+if ok and published then
+ -- The new buffers are now game-owned; only release the replaced heap buffers.
+ blocks={previous.data}
+ if previous.bits~=previous.map+0x10 then blocks[#blocks+1]=previous.bits end
+ if previous.hash~=previous.map+0x38 then blocks[#blocks+1]=previous.hash end
+end
+if restored then
+ for _,p in ipairs(blocks) do pcall(executeCodeEx,0,nil,free,owner,p) end
+end
+if not ok then error(tostring(result)..(restored and '\nInventory restored.' or '\nRollback failed: reload your save.')) end
+showMessage(string.format('%s: %d types checked, %d newly added, %d updated.\nClose and reopen the inventory. Repeating this action does not duplicate items.',CATEGORY_NAME,#CATEGORY,result.added,result.changed))
+
+{$asm}
+[DISABLE]
