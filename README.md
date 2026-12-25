@@ -1,50 +1,61 @@
-# Octopath Traveler Trainer & Mods (48+ Features)
+# Octopath Traveler Trainer, Cheats & Mods (PC / Steam)
 
-PC trainer and custom editors for **Octopath Traveler** (Steam), powered by **[Hexinton Mod](https://www.hexinton.com)**.
+A free Windows PC **trainer, mod menu, and custom save/item editor for Octopath Traveler (Steam)** — featuring **48+ built-in cheats and 3 live custom interfaces** (Boss Challenges, 509-Item Spawner, and Character Stat Editor) via **[Hexinton Mod](https://www.hexinton.com)**.
 
-[![Watch Octopath Traveler Showcase on YouTube](assets/thumbnail.jpg)](https://youtu.be/9sy3m1X7nKA)
+No manual Cheat Engine table hunting or hex editing required: attach directly to the Steam PC version of *Octopath Traveler* and toggle **One-Hit Kills**, **Enemy Shields at 1**, **H'aanit's Hidden Superboss Summons**, **100x EXP/JP/Leaves Multipliers**, and **All 509 Items** in real time.
 
-> **Watch the live showcase:** [Summoning Hidden Superbosses at Lv.1 in Octopath Traveler (YouTube)](https://youtu.be/9sy3m1X7nKA)
+[![Octopath Traveler Trainer & Mods Showcase Video](assets/thumbnail.jpg)](https://youtu.be/9sy3m1X7nKA)
 
-## Quick Install
-
-1. Download and install **[Hexinton Mod](https://www.hexinton.com)** (Windows PC).
-2. Open Hexinton Mod and select **Octopath Traveler** from the game library.
-3. Click **Play** (or launch via Steam and attach while in-game).
-4. Toggle any of the 48+ mods or open the built-in custom editors (`Boss Challenges`, `Add Items`, `Character Editor`).
-
-- **Official Website:** https://www.hexinton.com
-- **Discord Community & Support:** https://discord.gg/fpJQhEbtHB
-- **Steam Store Page:** https://store.steampowered.com/app/921570/OCTOPATH_TRAVELER/
+- **Watch Live Demo:** [Summoning Hidden Superbosses at Lv.1 in Octopath Traveler (YouTube)](https://youtu.be/9sy3m1X7nKA)
+- **Download Trainer (Hexinton Mod):** https://www.hexinton.com
+- **Discord Support & Mod Requests:** https://discord.gg/fpJQhEbtHB
+- **Supported Game:** [Octopath Traveler on Steam (AppID 921570)](https://store.steampowered.com/app/921570/OCTOPATH_TRAVELER/)
 
 ---
 
-## Feature List (48+ Mods & 3 Custom Editors)
+## What Does This Octopath Traveler Trainer Include?
 
-### Custom Interfaces
-- **Boss Challenges (77 Bosses)** — Pick and fight any of the 77 bosses directly on a free-roaming map without replaying chapters.
-- **Add Items (509 Items)** — Search by item name or category, or bulk-fill all **192 weapons**, all **177 equipment pieces**, and alchemic materials in one click.
-- **Character Editor** — Inspect and edit live Level (`1-99`), EXP, JP, and stats for Olberic, H'aanit, Primrose, Tressa, and every party member.
-
-### Enemy & Summon Controls
-- **H'aanit's Boss Skills** — Summon hidden endgame superbosses (`Dragon`, `Winnehild, Warbringer`, `Dreisang, the Archmagus`, `Balogar, the Runeblade`, `Steorra, Starseer`) directly into battle.
-- **Enemy Shields at 1** — Break any boss shield on the very first weakness hit.
-- **One-Hit Kills** — Clear grinding encounters and tough boss fights in a single strike.
-- **Unlimited H'aanit Summons** — Never run out of captured beast / boss summon charges.
-- **Reduce Duel Opponent HP to 1** — Instant Challenge / Provoke victories.
-- **Enemies Cannot Cast Spells** — Lock down enemy magic attacks.
-
-### Inventory & Reward Modifiers
-- **Minimum Item Quantity** — Keep consumables and materials stocked automatically.
-- **Battle EXP / JP / Money Multipliers** — Customize battle multipliers freely (up to `100x` Money Gain Multiplier).
-- **EXP Gain Multiplier & Divisor** — Speed up leveling or run low-level challenge runs.
-- **No Money Spending** — Buy town equipment and items without losing Leaves.
+| Category | Feature | What It Does In-Game |
+|---|---|---|
+| **Combat Cheats** | **One-Hit Kills** | Defeat standard enemies and chapter bosses in a single hit. |
+| **Combat Cheats** | **Enemy Shields at 1** | Break any enemy or boss shield on the very first weakness hit. |
+| **Combat Cheats** | **H'aanit's Boss Skills** | Unlock and summon hidden endgame superbosses (`Dragon`, `Winnehild, Warbringer`, `Dreisang, the Archmagus`, `Balogar, the Runeblade`, `Steorra, Starseer`) directly in battle. |
+| **Combat Cheats** | **Unlimited H'aanit Summons** | Infinite summon charges for captured beasts and superbosses. |
+| **Combat Cheats** | **Reduce Duel Opponent HP to 1** | Win Olberic Challenge and H'aanit Provoke duels instantly. |
+| **Combat Cheats** | **Enemies Cannot Cast Spells** | Prevent enemy spellcasters and bosses from casting magic. |
+| **Custom Editor** | **Add Items (All 509 Items)** | Searchable spawner for all `509` items, plus 1-click bulk buttons for **all 192 weapons**, **all 177 equipment pieces**, and alchemic materials. |
+| **Custom Editor** | **Character Editor** | Live editor for Level (`1–99`), EXP, JP, and stats for every traveler. |
+| **Custom Editor** | **Boss Challenges (77 Bosses)** | Trigger any of the game's `77` bosses from a free-roaming map without replaying story chapters. |
+| **Economy & EXP** | **Battle EXP / JP / Money Multipliers** | Customize combat multipliers freely (up to `100x` Money Gain Multiplier). |
+| **Economy & EXP** | **No Money Spending & Min Item Qty** | Buy gear without losing Leaves and lock minimum consumable counts. |
 
 ---
 
-## Package Metadata
+## How to Install and Use Octopath Traveler Mods on PC
 
-The structured feature catalog is available in [`packages/octopath-traveler.studio/manifest.json`](packages/octopath-traveler.studio/manifest.json).
+1. Download and install **[Hexinton Mod](https://www.hexinton.com)** on Windows 10/11.
+2. Search for **Octopath Traveler** inside the Hexinton Mod library.
+3. Click **Play** (or launch Octopath Traveler on Steam first; the trainer attaches automatically).
+4. Toggle any cheat switch or open the built-in **Add Items**, **Character Editor**, or **Boss Challenges** panels while in-game.
 
-## Notes
-- Single-player PC use only. Always keep a backup save before bulk-spawning quest items or editing character levels.
+---
+
+## Frequently Asked Questions (FAQ)
+
+### Does this Octopath Traveler trainer work on the Steam PC version?
+Yes. All 48+ cheats and the 3 custom editors are built and tested for the Steam PC edition of *Octopath Traveler* (`AppID 921570`).
+
+### Do I need Cheat Engine to use these Octopath Traveler mods?
+No. Everything runs inside **[Hexinton Mod](https://www.hexinton.com)** with a clean desktop UI, hotkeys, and automatic updates — no manual `.CT` table setup needed.
+
+### Can H'aanit really summon hidden endgame bosses early in the game?
+Yes. Turning on **H'aanit's Boss Skills** adds hidden endgame boss encounters (including Winnehild, Dreisang, Balogar, Steorra, and Dragon) directly into H'aanit's in-battle Summon Beast menu, as demonstrated in the [YouTube showcase](https://youtu.be/9sy3m1X7nKA).
+
+### Is it safe for my save file?
+Designed strictly for offline single-player PC play. As with any RPG item or stat editor, make a quick manual save backup before bulk-spawning items or editing levels.
+
+---
+
+## Package Manifest
+
+Structured feature metadata: [`packages/octopath-traveler.studio/manifest.json`](packages/octopath-traveler.studio/manifest.json)
