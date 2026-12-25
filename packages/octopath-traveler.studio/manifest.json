@@ -1,0 +1,48 @@
+{
+  "id": "octopath-traveler.studio",
+  "game": "Octopath Traveler",
+  "steamAppId": 921570,
+  "platform": "Windows PC (Steam)",
+  "installedModsCount": 48,
+  "customInterfaces": [
+    {
+      "name": "Boss Challenges",
+      "description": "Load and trigger any of the 77 game bosses directly from free-roaming maps."
+    },
+    {
+      "name": "Add Items",
+      "description": "Search and spawn any of all 509 items, including bulk buttons for all 192 weapons, all 177 equipment pieces, and alchemic materials."
+    },
+    {
+      "name": "Character Editor",
+      "description": "Read and edit live Level (1-99), EXP, JP, and character stats for every traveler."
+    }
+  ],
+  "categories": {
+    "Enemy & Summon Controls": [
+      "H'aanit's Boss Skills (Summon hidden endgame bosses: Dragon, Winnehild Warbringer, Dreisang the Archmagus, Balogar the Runeblade, Steorra Starseer)",
+      "Enemy Shields at 1",
+      "One-Hit Kills",
+      "Unlimited H'aanit Summons",
+      "Reduce Duel Opponent HP to 1",
+      "Enemies Cannot Cast Spells"
+    ],
+    "Inventory Quantities": [
+      "Minimum Item Quantity",
+      "Set All Owned Item Quantities to 1"
+    ],
+    "Reward Modifiers": [
+      "Battle EXP Multiplier",
+      "Battle JP Multiplier",
+      "Battle Money Multiplier",
+      "EXP Gain Multiplier",
+      "EXP Gain Divisor",
+      "Money Gain Multiplier (up to 100x)",
+      "No Money Spending",
+      "Reset Battle Reward Multipliers"
+    ]
+  },
+  "installUrl": "https://www.hexinton.com",
+  "discordUrl": "https://discord.gg/fpJQhEbtHB",
+  "showcaseVideoUrl": "https://youtu.be/9sy3m1X7nKA"
+}
