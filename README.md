@@ -7,7 +7,8 @@ Attach directly to the Steam PC build of *Octopath Traveler* without hunting dow
 [![Octopath Traveler PC trainer and mods showcase thumbnail showing H'aanit summoning Runestorm Darkness superboss with Hexinton Mod menu](assets/thumbnail.jpg)](https://youtu.be/9sy3m1X7nKA)
 
 - **Watch Live Demo:** [Summoning Hidden Superbosses at Lv.1 in Octopath Traveler (YouTube)](https://youtu.be/9sy3m1X7nKA)
-- **Download Trainer (Hexinton Mod):** https://www.hexinton.com
+- **Official Octopath Traveler Mod Page (Hexinton Mod):** https://hexinton.com/mods/e8fa29fe-c2ba-4054-8e1d-485b92aad146
+- **Hexinton Mod Home:** https://www.hexinton.com
 - **Discord Support & Mod Requests:** https://discord.gg/fpJQhEbtHB
 - **Supported Game:** [Octopath Traveler on Steam (AppID 921570)](https://store.steampowered.com/app/921570/OCTOPATH_TRAVELER/)
 
@@ -57,7 +58,7 @@ Attach directly to the Steam PC build of *Octopath Traveler* without hunting dow
 
 ## Installation and Usage
 
-1. Download and install **[Hexinton Mod](https://www.hexinton.com)** on Windows 10 or Windows 11.
+1. Download the **[Octopath Traveler Trainer on Hexinton Mod](https://hexinton.com/mods/e8fa29fe-c2ba-4054-8e1d-485b92aad146)** for Windows 10 or Windows 11.
 2. Search for **Octopath Traveler** in the Hexinton Mod game library.
 3. Click **Play** (or launch *Octopath Traveler* through Steam first; the trainer attaches automatically).
 4. Load into your save file, then toggle cheats or open the **Add Items**, **Character Editor**, or **Boss Challenges** panels while playing.
